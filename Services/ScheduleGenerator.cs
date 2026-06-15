@@ -388,10 +388,12 @@ namespace WebApplication.Services
 
                     int bestWk = weekIdx % 2;
                     int bestDiw = bestDay % 6;
-                    if (teacherMandatory?.TryGetValue(lesson.Teacher, out var man) == true &&
+                    if (teacherMandatory != null &&
+                        teacherMandatory.TryGetValue(lesson.Teacher, out var man) &&
                         man.Contains((bestWk, bestDiw, bestPair)))
                         mandatoryFilled++;
-                    if (teacherPreferred?.TryGetValue(lesson.Teacher, out var pref) == true &&
+                    if (teacherPreferred != null &&
+                        teacherPreferred.TryGetValue(lesson.Teacher, out var pref) &&
                         pref.Contains((bestWk, bestDiw, bestPair)))
                         preferredFilled++;
                 }
