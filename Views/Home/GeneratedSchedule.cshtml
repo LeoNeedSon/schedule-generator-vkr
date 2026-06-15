@@ -1,0 +1,776 @@
+﻿@model WebApplication.Models.ScheduleDisplayViewModel
+@using System.Linq
+@using System.Collections.Generic
+
+@{
+    ViewData["Title"] = "Сгенерированное расписание";
+}
+
+<style>
+    * { box-sizing: border-box; }
+    body { font-family:'Segoe UI',sans-serif; background:#e9ecef; margin:0; padding:12px; }
+
+    .main-wrap { max-width:100%; width:100%; margin:0 auto; }
+
+    .top-bar {
+        display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+        margin-bottom:12px; background:white; border-radius:10px;
+        padding:12px 16px; box-shadow:0 2px 12px rgba(0,0,0,0.08);
+    }
+
+    .view-toggle {
+        display:flex; gap:0; border:1px solid #dee2e6; border-radius:6px; overflow:hidden;
+    }
+    .view-toggle button {
+        padding:8px 18px; border:none; background:#f8f9fa; cursor:pointer;
+        font-size:13px; font-weight:600; transition:all 0.15s;
+    }
+    .view-toggle button.active { background:#0d6efd; color:white; }
+    .view-toggle button:not(.active):hover { background:#e9ecef; }
+
+    .top-bar select {
+        padding:6px 10px; border:1px solid #ced4da; border-radius:4px;
+        font-size:13px; min-width:200px;
+    }
+
+    .week-tabs {
+        display:flex; gap:0; border:1px solid #dee2e6; border-radius:6px; overflow:hidden;
+    }
+    .week-tabs button {
+        padding:6px 14px; border:none; background:#f8f9fa; cursor:pointer;
+        font-size:12px; font-weight:600; transition:all 0.15s;
+    }
+    .week-tabs button.active { background:#198754; color:white; }
+    .week-tabs button:not(.active):hover { background:#e9ecef; }
+
+    .mode-toggle {
+        display:flex; gap:0; border:1px solid #dee2e6; border-radius:6px; overflow:hidden;
+    }
+    .mode-toggle button {
+        padding:5px 12px; border:none; background:#f8f9fa; cursor:pointer;
+        font-size:11px; font-weight:600; transition:all 0.15s;
+    }
+    .mode-toggle button.active { background:#6f42c1; color:white; }
+    .mode-toggle button:not(.active):hover { background:#e9ecef; }
+
+    .zoom-group {
+        display:flex; gap:2px; align-items:center; margin-left:auto;
+    }
+    .zoom-group button {
+        width:30px; height:30px; font-size:16px; font-weight:700; cursor:pointer;
+        border:1px solid #ced4da; background:#f8f9fa; border-radius:4px;
+    }
+    .zoom-group button:hover { background:#e9ecef; }
+    .zoom-group .zoom-label {
+        font-size:12px; font-weight:600; color:#495057; min-width:42px; text-align:center;
+    }
+
+    .top-bar .btn-evaluate {
+        padding:7px 16px; background:#dc3545; color:white;
+        border:none; border-radius:4px; font-size:13px; cursor:pointer; font-weight:600;
+    }
+    .top-bar .btn-evaluate:hover { background:#bb2d3b; }
+    .top-bar .btn-download {
+        padding:7px 16px; background:#198754; color:white;
+        border:none; border-radius:4px; font-size:13px; cursor:pointer; font-weight:600;
+    }
+    .top-bar .btn-download:hover { background:#157347; }
+
+    .schedule-scroll {
+        overflow:auto; max-height:calc(100vh - 140px);
+        background:white; border-radius:10px; box-shadow:0 2px 12px rgba(0,0,0,0.08);
+        padding:8px;
+    }
+
+    .schedule-table-wrap {
+        transform-origin:top left; transition:transform 0.1s;
+    }
+
+    .schedule-table {
+        border-collapse:collapse; width:100%; min-width:700px;
+        table-layout:fixed;
+    }
+
+    .schedule-table th, .schedule-table td {
+        border:1px solid #dee2e6; padding:5px 6px; vertical-align:middle;
+    }
+
+    .schedule-table thead th {
+        background:#212529; color:white; font-size:12px; padding:7px 6px;
+        position:sticky; top:0; z-index:2;
+    }
+
+    .pair-time-cell {
+        text-align:center; vertical-align:middle !important;
+        background:#f8f9fa; min-width:70px; width:70px;
+    }
+
+    .lesson-cell {
+        height:90px; min-width:220px; cursor:grab; user-select:none;
+        white-space:pre-line; word-break:break-word; line-height:1.4;
+        font-size:12px; transition:background 0.15s;
+        vertical-align:top !important; text-align:left !important;
+        padding:4px 6px !important;
+    }
+    .lesson-cell:active { cursor:grabbing; }
+    .lesson-cell.dragging { opacity:0.3; }
+    .lesson-cell.drag-over { outline:3px dashed #0d6efd; outline-offset:-3px; background:#e7f1ff; }
+    .lesson-cell.conflict-cell { background:#f8d7da !important; outline:2px solid #dc3545; outline-offset:-2px; }
+    .full-lesson-cell.conflict-cell { background:#f8d7da !important; outline:2px solid #dc3545; outline-offset:-2px; }
+    .week-block.conflict-week { background:#f8d7da !important; outline:2px solid #dc3545; outline-offset:-2px; border-radius:4px; }
+
+    .ld { font-weight:700; color:#0d6efd; display:block; font-size:13px; }
+    .lt { font-size:11px; color:#6c757d; display:block; }
+    .lteach { font-size:11px; color:#212529; display:block; }
+    .laud { font-size:11px; color:#198754; font-weight:600; display:block; }
+    .lgroup { font-size:10px; color:#6f42c1; display:block; font-weight:600; }
+
+    .empty-lesson { color:#ced4da; font-style:italic; text-align:center !important; vertical-align:middle !important; font-size:14px; user-select:none; }
+
+    .schedule-layout { display:flex; gap:12px; align-items:flex-start; }
+    .schedule-content { flex:1; min-width:0; }
+
+    .sidebar {
+        width:280px; min-width:280px; background:white; border-radius:10px;
+        box-shadow:0 2px 12px rgba(0,0,0,0.08); padding:12px;
+        max-height:calc(100vh - 140px); overflow-y:auto; position:sticky; top:12px;
+    }
+    .sidebar h5 {
+        font-size:14px; margin:0 0 8px 0; padding-bottom:6px;
+        border-bottom:2px solid #dc3545; color:#dc3545;
+    }
+    .sidebar .empty-msg {
+        font-size:12px; color:#6c757d; text-align:center; padding:20px 0;
+    }
+    .unplaced-chip {
+        padding:8px 10px; margin-bottom:6px; border-radius:6px;
+        background:#fff5f5; border:1px solid #f5c6cb; cursor:grab;
+        white-space:pre-line; word-break:break-word; line-height:1.3;
+        font-size:12px; transition:all 0.15s; user-select:none;
+    }
+    .unplaced-chip:hover { background:#ffe0e0; border-color:#dc3545; }
+    .unplaced-chip:active { cursor:grabbing; }
+    .unplaced-chip.dragging { opacity:0.4; }
+    .unplaced-chip .chip-discipline { font-weight:700; color:#dc3545; display:block; font-size:13px; }
+    .unplaced-chip .chip-type { font-size:11px; color:#6c757d; display:block; }
+    .unplaced-chip .chip-teacher { font-size:11px; color:#212529; display:block; }
+    .unplaced-chip .chip-aud { font-size:11px; color:#198754; font-weight:600; display:block; }
+    .unplaced-chip .chip-group { font-size:10px; color:#6f42c1; font-weight:600; display:block; }
+
+    .sidebar-drop-zone {
+        margin-top:8px; padding:12px; border:2px dashed #dee2e6; border-radius:8px;
+        text-align:center; font-size:12px; color:#adb5bd; transition:all 0.15s;
+        min-height:60px; display:flex; align-items:center; justify-content:center;
+    }
+    .sidebar-drop-zone.drag-over {
+        border-color:#0d6efd; background:#e7f1ff; color:#0d6efd;
+    }
+
+    .day-sep td { height:4px !important; padding:0 !important; border:none !important; }
+    .day-sep td div { height:4px; background:#0d6efd; border-radius:2px; }
+
+    .full-schedule-table {
+        border-collapse:collapse; width:auto; min-width:700px;
+        table-layout:fixed;
+    }
+    .full-schedule-table th, .full-schedule-table td {
+        border:1px solid #dee2e6; padding:4px 5px; vertical-align:middle;
+    }
+    .full-schedule-table thead th {
+        background:#212529; color:white; font-size:11px; padding:6px 4px;
+        position:sticky; top:0; z-index:2;
+    }
+
+    .full-pair-cell {
+        text-align:center; vertical-align:middle !important;
+        background:#f8f9fa; font-size:11px;
+        width:80px; min-width:80px;
+    }
+
+    .full-lesson-cell {
+        height:72px; min-width:180px; cursor:grab; user-select:none;
+        white-space:pre-line; word-break:break-word; line-height:1.3;
+        font-size:11px; transition:background 0.15s;
+        vertical-align:top !important; text-align:left !important;
+        padding:3px 4px !important;
+    }
+    .full-lesson-cell:active { cursor:grabbing; }
+    .full-lesson-cell.dragging { opacity:0.3; }
+    .full-lesson-cell.drag-over { outline:3px dashed #0d6efd; outline-offset:-3px; background:#e7f1ff; }
+
+    .conflict-panel {
+        margin-top:12px; background:white; border-radius:10px;
+        box-shadow:0 2px 12px rgba(0,0,0,0.08); padding:12px 16px;
+    }
+    .conflict-panel h4 { margin:0 0 8px 0; font-size:15px; }
+    .conflict-list { list-style:none; padding:0; margin:0; max-height:200px; overflow-y:auto; }
+    .conflict-list li {
+        padding:4px 8px; margin:2px 0; border-radius:4px; font-size:12px;
+    }
+    .conflict-list li.conflict-teacher { background:#fff3cd; }
+    .conflict-list li.conflict-mismatch { background:#cce5ff; }
+    .conflict-list li.info-ok { background:#d4edda; }
+
+    .not-placed-box {
+        margin-top:12px; padding:12px 16px;
+        border:2px solid #dc3545; border-radius:8px; background:#fff5f5;
+        max-height:250px; overflow-y:auto;
+    }
+    .not-placed-box h5 { color:#dc3545; margin:0 0 8px 0; font-size:14px; }
+
+    .variant-bar {
+        display:flex; gap:6px; flex-wrap:wrap; align-items:center;
+        margin-bottom:10px; padding:8px 12px;
+        background:#f8f9fa; border-radius:8px; border:1px solid #dee2e6;
+    }
+    .variant-chip {
+        padding:5px 10px; border-radius:6px; font-size:12px; font-weight:600;
+        cursor:pointer; border:2px solid transparent; transition:all 0.15s;
+        background:white; display:inline-flex; align-items:center; gap:4px;
+        box-shadow:0 1px 3px rgba(0,0,0,0.06);
+    }
+    .variant-chip:hover { border-color:#0d6efd; }
+    .variant-chip.active { border-color:#0d6efd; background:#e7f1ff; }
+    .variant-chip .score { font-size:11px; color:#6c757d; font-weight:400; }
+    .variant-chip .badge { font-size:10px; padding:1px 5px; border-radius:10px; }
+    .variant-chip .badge.ok { background:#d4edda; color:#155724; }
+    .variant-chip .badge.warn { background:#fff3cd; color:#856404; }
+    .variant-chip .badge.bad { background:#f8d7da; color:#721c24; }
+    .variant-chip .badge.teacher { background:#cce5ff; color:#004085; }
+    .variant-chip .badge.auditorium { background:#d4edda; color:#155724; }
+
+    ::-webkit-scrollbar { width:8px; height:8px; }
+    ::-webkit-scrollbar-track { background:#f1f3f5; border-radius:4px; }
+    ::-webkit-scrollbar-thumb { background:#adb5bd; border-radius:4px; }
+    ::-webkit-scrollbar-thumb:hover { background:#6c757d; }
+</style>
+
+<div class="main-wrap">
+
+    <div class="schedule-layout">
+
+        <!-- Боковая панель неразмещённых дисциплин -->
+        <div class="sidebar" id="sidebar">
+            <h5>📋 Не размещено</h5>
+            <div id="unplacedContainer"></div>
+            <div class="sidebar-drop-zone" id="sidebarDropZone">
+                Перетащите сюда занятие из расписания
+            </div>
+        </div>
+
+        <!-- Основной контент -->
+        <div class="schedule-content">
+
+            <div class="top-bar">
+                <div class="view-toggle">
+                    <button id="btnGroupView" class="active" onclick="switchView('group')">📚 Группы</button>
+                    <button id="btnTeacherView" onclick="switchView('teacher')">👨‍🏫 Преподаватели</button>
+                    <button id="btnFullView" onclick="switchView('full')">📋 Полное</button>
+                </div>
+
+                <select id="entitySelect" onchange="renderSchedule()" style="display:none"></select>
+
+                <div id="weekTabGroup" class="week-tabs" style="display:none">
+                    <button id="week1Tab" class="active" onclick="switchWeek(0)">1 нед</button>
+                    <button id="week2Tab" onclick="switchWeek(1)">2 нед</button>
+                </div>
+
+                <div id="fullModeGroup" class="mode-toggle" style="display:none">
+                    <button id="modeSingle" class="active" onclick="switchFullMode('single')">Одна нед</button>
+                    <button id="modeBoth" onclick="switchFullMode('both')">Обе нед</button>
+                </div>
+
+                <div id="zoomGroup" class="zoom-group" style="display:none">
+                    <button id="zoomOut">−</button>
+                    <span class="zoom-label" id="zoomLabel">100%</span>
+                    <button id="zoomIn">+</button>
+                    <button id="zoomReset" style="width:auto;padding:0 8px;font-size:12px">1:1</button>
+                </div>
+
+                <button class="btn-download" onclick="downloadEditedSchedule()">📥 Скачать Excel</button>
+                <button id="btnEvaluate" class="btn-evaluate" onclick="evaluateSchedule()">🔍 Проверить расписание</button>
+            </div>
+
+            <div class="variant-bar" id="variantBar">
+                <span style="font-size:13px;font-weight:600;margin-right:4px">Варианты:</span>
+            </div>
+
+            <div class="schedule-scroll">
+                <div class="schedule-table-wrap" id="scheduleWrap">
+                    <div id="scheduleContainer"></div>
+                </div>
+            </div>
+
+            <div id="evaluationPanel" class="conflict-panel">
+                <h4>⚡ Конфликты</h4>
+                <div id="conflictsContainer">Нажмите «Проверить расписание» для оценки</div>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <script>
+        const groups = @Html.Raw(Json.Serialize(Model.DayGroups ?? new List<string>()));
+        const teachers = @Html.Raw(Json.Serialize(Model.AllTeachers ?? new List<string>()));
+        var unplacedItems = @Html.Raw(Json.Serialize(Model.UnplacedItems ?? new List<WebApplication.Models.UnplacedItem>()));
+
+        let currentView = 'group';
+        let currentWeek = 0;
+        let fullMode = 'single';
+        let zoom = 1.0;
+        const ZOOM_STEP = 0.15;
+        const ZOOM_MIN = 0.3;
+        const ZOOM_MAX = 3.0;
+        let dragged = null;
+        let unplacedIndex = -1; // index in unplacedItems if dragged is a chip
+
+        const wrap = document.getElementById('scheduleWrap');
+        const zoomLabel = document.getElementById('zoomLabel');
+
+        function applyZoom() {
+            wrap.style.transform = 'scale(' + zoom + ')';
+            wrap.style.width = (100 / zoom) + '%';
+            zoomLabel.textContent = Math.round(zoom * 100) + '%';
+        }
+
+        function switchView(view) {
+            currentView = view;
+            document.getElementById('btnGroupView').className = view === 'group' ? 'active' : '';
+            document.getElementById('btnTeacherView').className = view === 'teacher' ? 'active' : '';
+            document.getElementById('btnFullView').className = view === 'full' ? 'active' : '';
+
+            const sel = document.getElementById('entitySelect');
+            const weekTabs = document.getElementById('weekTabGroup');
+            const fullModeGroup = document.getElementById('fullModeGroup');
+            const zoomGroup = document.getElementById('zoomGroup');
+
+            sel.style.display = (view === 'group' || view === 'teacher') ? '' : 'none';
+            weekTabs.style.display = view === 'full' ? (fullMode === 'single' ? '' : 'none') : '';
+            fullModeGroup.style.display = view === 'full' ? '' : 'none';
+            zoomGroup.style.display = view === 'full' ? '' : 'none';
+
+            populateSelect(view);
+        }
+
+        function populateSelect(view) {
+            const sel = document.getElementById('entitySelect');
+            sel.innerHTML = '';
+            if (view === 'group') {
+                groups.forEach(g => { const o = document.createElement('option'); o.value = g; o.textContent = g; sel.appendChild(o); });
+            } else if (view === 'teacher') {
+                teachers.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
+            }
+            renderSchedule();
+        }
+
+        function switchWeek(w) {
+            currentWeek = w;
+            document.getElementById('week1Tab').className = w === 0 ? 'active' : '';
+            document.getElementById('week2Tab').className = w === 1 ? 'active' : '';
+            renderSchedule();
+        }
+
+        function switchFullMode(mode) {
+            fullMode = mode;
+            document.getElementById('modeSingle').className = mode === 'single' ? 'active' : '';
+            document.getElementById('modeBoth').className = mode === 'both' ? 'active' : '';
+            const weekTabs = document.getElementById('weekTabGroup');
+            weekTabs.style.display = mode === 'both' ? 'none' : '';
+            renderSchedule();
+        }
+
+        document.getElementById('zoomIn').addEventListener('click', function () {
+            zoom = Math.min(ZOOM_MAX, zoom + ZOOM_STEP);
+            applyZoom();
+        });
+        document.getElementById('zoomOut').addEventListener('click', function () {
+            zoom = Math.max(ZOOM_MIN, zoom - ZOOM_STEP);
+            applyZoom();
+        });
+        document.getElementById('zoomReset').addEventListener('click', function () {
+            zoom = 1.0;
+            applyZoom();
+        });
+        applyZoom();
+
+        function renderSchedule() {
+            const container = document.getElementById('scheduleContainer');
+            if (!container) return;
+            const cb = '&_t=' + Date.now();
+
+            if (currentView === 'group') {
+                const sel = document.getElementById('entitySelect');
+                const group = sel ? sel.value : '';
+                if (!group) { container.innerHTML = '<div class="text-muted p-4 text-center">Выберите группу</div>'; return; }
+                fetch('@Url.Action("GetGroupSchedule")?group=' + encodeURIComponent(group) + '&week=' + currentWeek + cb)
+                    .then(r => r.text()).then(html => { container.innerHTML = html; attachDrag(); highlightConflicts(); })
+                    .catch(e => container.innerHTML = '<div class="text-muted p-4 text-center">Ошибка: ' + e.message + '</div>');
+            } else if (currentView === 'teacher') {
+                const sel = document.getElementById('entitySelect');
+                const teacher = sel ? sel.value : '';
+                if (!teacher) { container.innerHTML = '<div class="text-muted p-4 text-center">Выберите преподавателя</div>'; return; }
+                fetch('@Url.Action("GetTeacherSchedule")?teacher=' + encodeURIComponent(teacher) + '&week=' + currentWeek + cb)
+                    .then(r => r.text()).then(html => { container.innerHTML = html; })
+                    .catch(e => container.innerHTML = '<div class="text-muted p-4 text-center">Ошибка: ' + e.message + '</div>');
+            } else if (currentView === 'full') {
+                fetch('@Url.Action("GetFullSchedule")?mode=' + fullMode + '&week=' + currentWeek + cb)
+                    .then(r => r.text()).then(html => { container.innerHTML = html; attachDrag(); highlightConflicts(); })
+                    .catch(e => container.innerHTML = '<div class="text-muted p-4 text-center">Ошибка: ' + e.message + '</div>');
+            }
+        }
+
+        function renderUnplaced() {
+            var container = document.getElementById('unplacedContainer');
+            if (!container) return;
+            if (!unplacedItems || unplacedItems.length === 0) {
+                container.innerHTML = '<div class="empty-msg">✅ Все дисциплины размещены</div>';
+                return;
+            }
+            var html = '';
+            for (var i = 0; i < unplacedItems.length; i++) {
+                var u = unplacedItems[i];
+                var parts = (u.lessonText || u.LessonText || '').split('\n');
+                html += '<div class="unplaced-chip" draggable="true" data-index="' + i + '">';
+                parts.forEach(function(p) {
+                    var trimmed = p.trim();
+                    if (!trimmed) return;
+                    if (trimmed.indexOf('ауд.') === 0 || trimmed.indexOf('ауд') === 0)
+                        html += '<span class="chip-aud">' + trimmed + '</span>';
+                    else if (trimmed.indexOf('(') >= 0)
+                        html += '<span class="chip-type">' + trimmed + '</span>';
+                    else if (trimmed.indexOf(' ') > 0 && trimmed.length > 15)
+                        html += '<span class="chip-teacher">' + trimmed + '</span>';
+                    else
+                        html += '<span class="chip-discipline">' + trimmed + '</span>';
+                });
+                if (u.groupsDisplay || u.GroupsDisplay) {
+                    html += '<span class="chip-group">' + (u.groupsDisplay || u.GroupsDisplay) + '</span>';
+                }
+                html += '</div>';
+            }
+            container.innerHTML = html;
+
+            document.querySelectorAll('.unplaced-chip').forEach(function(chip) {
+                chip.addEventListener('dragstart', function(e) {
+                    dragged = this;
+                    unplacedIndex = parseInt(this.dataset.index);
+                    this.classList.add('dragging');
+                    e.dataTransfer.setData('text/plain', this.innerText);
+                });
+                chip.addEventListener('dragend', function() {
+                    this.classList.remove('dragging');
+                });
+            });
+        }
+
+        function attachDrag() {
+            document.querySelectorAll('.lesson-cell, .full-lesson-cell').forEach(cell => {
+                cell.addEventListener('dragstart', function(e) {
+                    dragged = this;
+                    unplacedIndex = -1;
+                    this.classList.add('dragging');
+                    e.dataTransfer.setData('text/plain', this.innerText);
+                });
+                cell.addEventListener('dragend', function() { this.classList.remove('dragging'); });
+                cell.addEventListener('dragover', function(e) { e.preventDefault(); this.classList.add('drag-over'); });
+                cell.addEventListener('dragleave', function() { this.classList.remove('drag-over'); });
+                cell.addEventListener('drop', function(e) {
+                    e.preventDefault();
+                    this.classList.remove('drag-over');
+                    if (!dragged) return;
+
+                    // If dragged from sidebar chip
+                    if (unplacedIndex >= 0 && dragged.classList.contains('unplaced-chip')) {
+                        var chipText = unplacedItems[unplacedIndex].lessonText || unplacedItems[unplacedIndex].LessonText || '';
+                        if (!chipText) return;
+                        this.innerHTML = '';
+                        var parts = chipText.split('\n');
+                        parts.forEach(function(p) {
+                            var t = p.trim();
+                            if (!t) return;
+                            if (t.indexOf('ауд.') === 0 || t.indexOf('ауд') === 0)
+                                this.innerHTML += '<span class="laud">' + t + '</span>';
+                            else if (t.indexOf('(') >= 0)
+                                this.innerHTML += '<span class="lt">' + t + '</span>';
+                            else if (t.indexOf(' ') > 0 && t.length > 15)
+                                this.innerHTML += '<span class="lteach">' + t + '</span>';
+                            else
+                                this.innerHTML += '<span class="ld">' + t + '</span>';
+                        }, this);
+                        // Remove from unplaced array
+                        unplacedItems.splice(unplacedIndex, 1);
+                        renderUnplaced();
+                        dragged = null;
+                        unplacedIndex = -1;
+                        return;
+                    }
+
+                    // If dragged from another cell
+                    if (dragged.classList.contains('lesson-cell') || dragged.classList.contains('full-lesson-cell')) {
+                        if (dragged === this) return;
+                        [this.innerHTML, dragged.innerHTML] = [dragged.innerHTML, this.innerHTML];
+                    }
+                });
+            });
+
+            // Sidebar drop zone — accept lessons from cells
+            var dropZone = document.getElementById('sidebarDropZone');
+            if (dropZone) {
+                dropZone.addEventListener('dragover', function(e) {
+                    e.preventDefault();
+                    this.classList.add('drag-over');
+                });
+                dropZone.addEventListener('dragleave', function() {
+                    this.classList.remove('drag-over');
+                });
+                dropZone.addEventListener('drop', function(e) {
+                    e.preventDefault();
+                    this.classList.remove('drag-over');
+                    if (!dragged) return;
+                    // Only accept drops from cells, not from chips
+                    if (!dragged.classList.contains('lesson-cell') && !dragged.classList.contains('full-lesson-cell')) return;
+                    var lessonText = dragged.innerText.trim();
+                    if (!lessonText || lessonText === '—' || lessonText === '−' || lessonText === '-') return;
+                    // Add to unplaced items
+                    unplacedItems.push({
+                        lessonText: lessonText,
+                        LessonText: lessonText,
+                        groupsDisplay: dragged.dataset.group || '',
+                        GroupsDisplay: dragged.dataset.group || ''
+                    });
+                    // Clear the cell
+                    dragged.innerHTML = '<div class="empty-lesson">—</div>';
+                    renderUnplaced();
+                    dragged = null;
+                });
+            }
+        }
+
+        function downloadEditedSchedule() {
+            let result = {};
+            if (currentView === 'full') {
+                document.querySelectorAll('#editableSchedule tbody tr').forEach(row => {
+                    let day = parseInt(row.dataset.day);
+                    let pair = parseInt(row.dataset.pair);
+                    let week = parseInt(row.dataset.week);
+                    if (isNaN(day) || isNaN(pair) || isNaN(week)) return;
+                    row.querySelectorAll('.full-lesson-cell, .lesson-cell').forEach(cell => {
+                        let group = cell.dataset.group;
+                        let lesson = cell.innerText.trim();
+                        if (lesson === '—' || lesson === '−' || lesson === '-') lesson = '';
+                        if (!result[group]) result[group] = [];
+                        if (!result[group][week]) result[group][week] = [];
+                        if (!result[group][week][day]) result[group][week][day] = [];
+                        result[group][week][day][pair] = lesson;
+                    });
+                });
+            } else {
+                document.querySelectorAll('.lesson-cell').forEach(cell => {
+                    let group = cell.dataset.group;
+                    let day = parseInt(cell.dataset.day);
+                    let pair = parseInt(cell.dataset.pair);
+                    let week = parseInt(cell.dataset.week);
+                    if (isNaN(day) || isNaN(pair) || isNaN(week) || !group) return;
+                    let lesson = cell.innerText.trim();
+                    if (lesson === '—' || lesson === '−' || lesson === '-') lesson = '';
+                    if (!result[group]) result[group] = [];
+                    if (!result[group][week]) result[group][week] = [];
+                    if (!result[group][week][day]) result[group][week][day] = [];
+                    result[group][week][day][pair] = lesson;
+                });
+            }
+
+            fetch('/Home/DownloadEditedScheduleExcel', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ GroupSchedules: result })
+            }).then(async r => { if (!r.ok) { let t = await r.text(); throw new Error(t); } return r.blob(); })
+              .then(blob => { let a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = "Изменённое_расписание.xlsx"; a.click(); })
+              .catch(err => { console.error(err); alert("Ошибка: " + err.message); });
+        }
+
+        // Conflict data for cell highlighting
+        var conflictsData = { positions: [] };
+
+        function gatherScheduleData() {
+            var result = {};
+            if (currentView === 'full') {
+                var table = document.querySelector('#scheduleContainer .full-schedule-table');
+                if (!table) return result;
+                var rows = table.querySelectorAll('tbody tr');
+                rows.forEach(function(row) {
+                    var cells = row.querySelectorAll('.full-lesson-cell');
+                    cells.forEach(function(cell) {
+                        var day = parseInt(cell.dataset.day);
+                        var pair = parseInt(cell.dataset.pair);
+                        if (isNaN(day) || isNaN(pair)) return;
+                        // Single week mode
+                        if (cell.dataset.week !== undefined) {
+                            var week = parseInt(cell.dataset.week);
+                            if (isNaN(week)) return;
+                            cell.querySelectorAll('[data-group]').forEach(function(span) {
+                                var group = span.dataset.group;
+                                if (!group) return;
+                                var lessonSpan = span.querySelector('.ld, .lteach');
+                                var lesson = lessonSpan ? lessonSpan.innerText.trim() : '';
+                                if (lesson === '—' || lesson === '−' || lesson === '-') lesson = '';
+                                if (!result[group]) result[group] = [[], []];
+                                if (!result[group][week]) result[group][week] = [];
+                                if (!result[group][week][day]) result[group][week][day] = [];
+                                result[group][week][day][pair] = lesson;
+                            });
+                        } else {
+                            // Both weeks mode
+                            var weekBlocks = cell.querySelectorAll('.week-block');
+                            weekBlocks.forEach(function(block) {
+                                var week = parseInt(block.dataset.week);
+                                if (isNaN(week)) return;
+                                block.querySelectorAll('[data-group]').forEach(function(span) {
+                                    var group = span.dataset.group;
+                                    if (!group) return;
+                                    var lessonSpan = span.querySelector('.ld, .lteach');
+                                    var lesson = lessonSpan ? lessonSpan.innerText.trim() : '';
+                                    if (lesson === '—' || lesson === '−' || lesson === '-') lesson = '';
+                                    if (!result[group]) result[group] = [[], []];
+                                    if (!result[group][week]) result[group][week] = [];
+                                    if (!result[group][week][day]) result[group][week][day] = [];
+                                    result[group][week][day][pair] = lesson;
+                                });
+                            });
+                        }
+                    });
+                });
+            } else {
+                document.querySelectorAll('.lesson-cell').forEach(function(cell) {
+                    var group = cell.dataset.group;
+                    var day = parseInt(cell.dataset.day);
+                    var pair = parseInt(cell.dataset.pair);
+                    var week = parseInt(cell.dataset.week);
+                    if (isNaN(day) || isNaN(pair) || isNaN(week) || !group) return;
+                    var lesson = cell.innerText.trim();
+                    if (lesson === '—' || lesson === '−' || lesson === '-') lesson = '';
+                    if (!result[group]) result[group] = [[], []];
+                    if (!result[group][week]) result[group][week] = [];
+                    if (!result[group][week][day]) result[group][week][day] = [];
+                    result[group][week][day][pair] = lesson;
+                });
+            }
+            return result;
+        }
+
+        function evaluateSchedule() {
+            var data = gatherScheduleData();
+            var hasData = Object.keys(data).length > 0;
+            document.getElementById('conflictsContainer').innerHTML = '<span style="color:#6c757d;font-size:12px">⏳ Проверка...</span>';
+
+            // Save to session first
+            fetch('/Home/SaveEditedSchedule', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ GroupSchedules: data })
+            }).then(function() {
+                // Now evaluate
+                return fetch('/Home/EvaluateEditedSchedule', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ GroupSchedules: data })
+                });
+            }).then(function(r) { return r.json(); })
+              .then(function(resp) {
+                  conflictsData.positions = resp.conflictPositions || [];
+                  document.getElementById('conflictsContainer').innerHTML = resp.conflictHtml || '<span>Нет данных</span>';
+                  highlightConflicts();
+              })
+              .catch(function(err) {
+                  console.error(err);
+                  document.getElementById('conflictsContainer').innerHTML = '<span style="color:#dc3545">Ошибка: ' + err.message + '</span>';
+              });
+        }
+
+        function highlightConflicts() {
+            // Remove old highlights
+            document.querySelectorAll('.conflict-cell').forEach(function(c) { c.classList.remove('conflict-cell'); });
+            document.querySelectorAll('.conflict-week').forEach(function(c) { c.classList.remove('conflict-week'); });
+
+            var positions = conflictsData.positions || [];
+            if (positions.length === 0) return;
+
+            if (currentView === 'full') {
+                var table = document.querySelector('#scheduleContainer .full-schedule-table');
+                if (!table) return;
+                var rows = table.querySelectorAll('tbody tr');
+                rows.forEach(function(row) {
+                    var cells = row.querySelectorAll('.full-lesson-cell');
+                    cells.forEach(function(cell) {
+                        var day = parseInt(cell.dataset.day);
+                        var pair = parseInt(cell.dataset.pair);
+                        if (isNaN(day) || isNaN(pair)) return;
+                        // Single week mode
+                        if (cell.dataset.week !== undefined) {
+                            var week = parseInt(cell.dataset.week);
+                            if (isNaN(week)) return;
+                            var found = positions.some(function(p) { return p.week === week && p.day === day && p.pair === pair; });
+                            if (found) cell.classList.add('conflict-cell');
+                        } else {
+                            // Both weeks mode
+                            var weekBlocks = cell.querySelectorAll('.week-block');
+                            weekBlocks.forEach(function(block) {
+                                var week = parseInt(block.dataset.week);
+                                if (isNaN(week)) return;
+                                var found = positions.some(function(p) { return p.week === week && p.day === day && p.pair === pair; });
+                                if (found) block.classList.add('conflict-week');
+                            });
+                        }
+                    });
+                });
+            } else {
+                document.querySelectorAll('.lesson-cell').forEach(function(cell) {
+                    var day = parseInt(cell.dataset.day);
+                    var pair = parseInt(cell.dataset.pair);
+                    var week = parseInt(cell.dataset.week);
+                    if (isNaN(day) || isNaN(pair) || isNaN(week)) return;
+                    var found = positions.some(function(p) { return p.week === week && p.day === day && p.pair === pair; });
+                    if (found) cell.classList.add('conflict-cell');
+                });
+            }
+        }
+
+        // Variant summaries from server
+        var variantSummaries = @Html.Raw(ViewBag.VariantSummariesJson ?? "[]");
+        var bestVariant = @(ViewBag.BestVariant ?? 1);
+
+        function renderVariantBar() {
+            var bar = document.getElementById('variantBar');
+            if (!bar || !variantSummaries.length) return;
+            variantSummaries.forEach(function(v) {
+                var chip = document.createElement('span');
+                chip.className = 'variant-chip' + (v.number === bestVariant ? ' active' : '');
+                chip.dataset.variant = v.number;
+
+                var icon = v.totalConflicts === 0 ? '✅' : '⚠️';
+                var badgeClass = v.totalConflicts === 0 ? 'ok' : (v.totalConflicts < 5 ? 'warn' : 'bad');
+
+                chip.innerHTML = icon + ' Вар.' + v.number +
+                    ' <span class="score">' + v.score + ' баллов</span>' +
+                    '<span class="badge ' + badgeClass + '">' + v.teacherConflicts + '👤 ' + v.auditoriumConflicts + '🏫</span>';
+
+                chip.addEventListener('click', function() {
+                    document.querySelectorAll('.variant-chip').forEach(function(c) { c.classList.remove('active'); });
+                    chip.classList.add('active');
+                });
+
+                bar.appendChild(chip);
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('GeneratedSchedule: groups=' + groups.length + ' teachers=' + teachers.length + ' unplaced=' + unplacedItems.length);
+            renderVariantBar();
+            renderUnplaced();
+            populateSelect('group');
+        });
+    </script>
+}

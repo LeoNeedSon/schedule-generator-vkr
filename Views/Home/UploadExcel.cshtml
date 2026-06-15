@@ -1,0 +1,522 @@
+﻿@model List<WebApplication.Models.SchedulePreviewRow>
+@using WebApplication.Models.DbGenerated
+@inject universitydbContext db
+@{
+    ViewData["Title"] = "Загрузка Excel файла";
+
+    var teacherCount = db.Teachers.Count();
+    var groupCount = db.Groups.Count();
+    var dtgCount = db.DisciplineTeacherGroups.Count();
+    var departmentCount = db.Departments.Count();
+    var auditoriumCount = db.Auditoria.Count();
+
+    var s1DiscCount = db.Disciplines.Count(d => d.Semester == 1);
+    var s2DiscCount = db.Disciplines.Count(d => d.Semester == 2);
+    var s1DtgCount = db.DisciplineTeacherGroups.Count(dtg => dtg.Discipline.Semester == 1);
+    var s2DtgCount = db.DisciplineTeacherGroups.Count(dtg => dtg.Discipline.Semester == 2);
+
+    var modelS1 = Model?.Where(r => r.Semester == 1).ToList() ?? new();
+    var modelS2 = Model?.Where(r => r.Semester == 2).ToList() ?? new();
+}
+
+<div class="container-fluid">
+    <div class="text-center">
+        <h1 class="display-4">📊 Загрузка и редактирование данных расписания</h1>
+
+        @if (ViewBag.Message != null)
+        {
+            <div class="alert alert-info alert-dismissible fade show mt-3" role="alert">
+                @ViewBag.Message
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+
+        @if (TempData["Message"] != null)
+        {
+            <div class="alert alert-success alert-dismissible fade show mt-3" role="alert">
+                @TempData["Message"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <div class="btn-group" role="group">
+                    <a href="@Url.Action("Index", "Database")" class="btn btn-info">📊 База данных</a>
+                    <a href="@Url.Action("DownloadAllTablesExcel", "Home")" class="btn btn-secondary">📥 Скачать все таблицы</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <a asp-action="GenerateSchedule" class="btn btn-info">📋 Сформировать расписание</a>
+            <a asp-action="DownloadScheduleExcel" class="btn btn-success" style="margin-left:10px;">📥 Скачать расписание (Excel)</a>
+        </div>
+
+        <!-- 🔹 КАРТОЧКА ЗАГРУЗКИ EXCEL (без выбора семестра — загружаются оба листа) -->
+        <div class="card mt-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">📁 Загрузка Excel файла</h5>
+            </div>
+            <div class="card-body">
+                <form asp-action="UploadExcel" method="post" enctype="multipart/form-data" id="uploadForm">
+                    @Html.AntiForgeryToken()
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <input type="file" name="file" class="form-control" accept=".xlsx,.xls" required
+                                   onchange="document.getElementById('fileName').textContent = this.files[0]?.name || 'Файл не выбран'" />
+                        </div>
+                        <div class="col-md-4">
+                            <button type="submit" class="btn btn-success w-100">
+                                <i class="fas fa-upload"></i> Загрузить документ
+                            </button>
+                        </div>
+                    </div>
+                    <small class="form-text text-muted mt-2">
+                        <span id="fileName">Файл не выбран</span> | Поддерживаемые форматы: .xlsx, .xls
+                        | Ожидаются листы <strong>"1 семестр"</strong> и <strong>"2 семестр"</strong>
+                    </small>
+                </form>
+            </div>
+        </div>
+
+        <!-- 🔹 СТАТИСТИКА БАЗЫ ДАННЫХ (ПО СЕМЕСТРАМ) -->
+        <div class="card mt-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">📈 Статистика базы данных</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 border-end">
+                        <h6 class="text-primary">📘 1 семестр</h6>
+                        <div class="row text-center">
+                            <div class="col-4 mb-2">
+                                <div class="card bg-light p-2">
+                                    <h5 class="text-warning mb-0">@s1DiscCount</h5>
+                                    <small>Дисциплин</small>
+                                </div>
+                            </div>
+                            <div class="col-4 mb-2">
+                                <div class="card bg-light p-2">
+                                    <h5 class="text-danger mb-0">@s1DtgCount</h5>
+                                    <small>Связей ДТГ</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-success">📗 2 семестр</h6>
+                        <div class="row text-center">
+                            <div class="col-4 mb-2">
+                                <div class="card bg-light p-2">
+                                    <h5 class="text-warning mb-0">@s2DiscCount</h5>
+                                    <small>Дисциплин</small>
+                                </div>
+                            </div>
+                            <div class="col-4 mb-2">
+                                <div class="card bg-light p-2">
+                                    <h5 class="text-danger mb-0">@s2DtgCount</h5>
+                                    <small>Связей ДТГ</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <hr />
+                <div class="row text-center">
+                    <div class="col-2 mb-2">
+                        <div class="card bg-light p-2">
+                            <h5 class="text-primary mb-0">@teacherCount</h5>
+                            <small>Преподавателей</small>
+                        </div>
+                    </div>
+                    <div class="col-2 mb-2">
+                        <div class="card bg-light p-2">
+                            <h5 class="text-success mb-0">@groupCount</h5>
+                            <small>Групп</small>
+                        </div>
+                    </div>
+                    <div class="col-2 mb-2">
+                        <div class="card bg-light p-2">
+                            <h5 class="text-info mb-0">@departmentCount</h5>
+                            <small>Департаментов</small>
+                        </div>
+                    </div>
+                    <div class="col-2 mb-2">
+                        <div class="card bg-light p-2">
+                            <h5 class="text-dark mb-0">@auditoriumCount</h5>
+                            <small>Аудиторий</small>
+                        </div>
+                    </div>
+                    <div class="col-2 mb-2">
+                        <div class="card bg-light p-2">
+                            <h5 class="text-secondary mb-0">@dtgCount</h5>
+                            <small>Всего связей</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (Model != null && Model.Any())
+        {
+            var totalS1 = modelS1.Count;
+            var totalS2 = modelS2.Count;
+
+            <!-- 🔹 ВКЛАДКИ СЕМЕСТРОВ -->
+            <div class="card mt-4">
+                <div class="card-header bg-warning text-dark">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">📋 Предварительные данные</h5>
+                        <span class="badge bg-danger">Редактируемый режим</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Вкладки -->
+                    <ul class="nav nav-tabs" id="semesterTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="tab-s1" data-bs-toggle="tab" data-bs-target="#sem1" type="button" role="tab">
+                                1 семестр <span class="badge bg-primary">@totalS1</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="tab-s2" data-bs-toggle="tab" data-bs-target="#sem2" type="button" role="tab">
+                                2 семестр <span class="badge bg-success">@totalS2</span>
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content mt-3" id="semesterTabContent">
+                        @* ─────────── 1 СЕМЕСТР ─────────── *@
+                        <div class="tab-pane fade show active" id="sem1" role="tabpanel">
+                            <form asp-action="SaveAllChanges" method="post" class="semester-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="semester" value="1" />
+
+                                <div class="row mb-3">
+                                    <div class="col-md-12">
+                                        <button type="submit" class="btn btn-success btn-lg">
+                                            <i class="fas fa-save"></i> 💾 Сохранить 1 семестр в БД
+                                        </button>
+                                        <button type="submit" formaction="@Url.Action("DebugFormData")" class="btn btn-info btn-lg ml-2" formnovalidate>
+                                            <i class="fas fa-bug"></i> 🐛 Проверить данные формы
+                                        </button>
+                                        <span class="ms-3 text-muted">Будет сохранено: <strong>@totalS1 записей</strong></span>
+                                    </div>
+                                </div>
+
+                                <div class="row mb-3">
+                                    <div class="col-md-12">
+                                        <div class="btn-group" role="group">
+                                            <button type="button" class="btn btn-outline-primary active" onclick="filterGroupsS1('fulltime')">👥 Очные (1бЧФ)</button>
+                                            <button type="button" class="btn btn-outline-secondary" onclick="filterGroupsS1('all')">📋 Все группы</button>
+                                        </div>
+                                        <span class="ms-3 text-muted" id="visibleCountS1"></span>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-striped table-hover table-sm semester-table" id="dataTableS1">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th width="50">#</th>
+                                                <th>📚 Дисциплина</th>
+                                                <th>👥 Группа</th>
+                                                <th>👨‍🏫 Преподаватель</th>
+                                                <th width="90">⏱️ Часы</th>
+                                                <th width="120">📋 Тип</th>
+                                                <th width="100">🏫 Ауд.</th>
+                                                <th>🎓 Степень и должность</th>
+                                                <th width="80">🚫</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @for (int i = 0; i < modelS1.Count; i++)
+                                            {
+                                                <tr class="@(modelS1[i].Group.Contains("1бзЧФ") ? "evening-group" : "day-group")">
+                                                    <td class="text-center">
+                                                        <input type="hidden" name="rows[@i].Id" value="@modelS1[i].Id" />
+                                                        <input type="hidden" name="rows[@i].Semester" value="1" />
+                                                        <strong>@modelS1[i].Id</strong>
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="rows[@i].Discipline" value="@modelS1[i].Discipline"
+                                                               class="form-control form-control-sm" placeholder="Название дисциплины" required />
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="rows[@i].Group" value="@modelS1[i].Group"
+                                                               class="form-control form-control-sm" placeholder="Название группы" required />
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="rows[@i].Teacher" value="@modelS1[i].Teacher"
+                                                               class="form-control form-control-sm" placeholder="ФИО преподавателя" required />
+                                                    </td>
+                                                    <td>
+                                                        <input type="number" name="rows[@i].Hours" value="@modelS1[i].Hours"
+                                                               class="form-control form-control-sm" min="1" max="500" step="1" required />
+                                                    </td>
+                                                    <td>
+                                                        <select name="rows[@i].LessonType" class="form-control form-control-sm">
+                                                            <option value="Лекция" selected="@(modelS1[i].LessonType == "Лекция" ? "selected" : null)">Лекция</option>
+                                                            <option value="Практика" selected="@(modelS1[i].LessonType == "Практика" ? "selected" : null)">Практика</option>
+                                                            <option value="Лабораторная" selected="@(modelS1[i].LessonType == "Лабораторная" ? "selected" : null)">Лабораторная</option>
+                                                        </select>
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="rows[@i].Auditorium" value="@modelS1[i].Auditorium"
+                                                               class="form-control form-control-sm" placeholder="Ауд." />
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="rows[@i].Title" value="@modelS1[i].Title"
+                                                               class="form-control form-control-sm" placeholder="Должность, степень" />
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <button type="button" class="btn btn-danger btn-sm" onclick="deleteRow(@modelS1[i].Id)" title="Удалить запись">
+                                                            <i class="fas fa-trash"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="mt-3">
+                                    <button type="submit" class="btn btn-success btn-lg">
+                                        <i class="fas fa-save"></i> 💾 Сохранить 1 семестр в БД
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        @* ─────────── 2 СЕМЕСТР ─────────── *@
+                        <div class="tab-pane fade" id="sem2" role="tabpanel">
+                            <form asp-action="SaveAllChanges" method="post" class="semester-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="semester" value="2" />
+
+                                <div class="row mb-3">
+                                    <div class="col-md-12">
+                                        <button type="submit" class="btn btn-success btn-lg">
+                                            <i class="fas fa-save"></i> 💾 Сохранить 2 семестр в БД
+                                        </button>
+                                        <button type="submit" formaction="@Url.Action("DebugFormData")" class="btn btn-info btn-lg ml-2" formnovalidate>
+                                            <i class="fas fa-bug"></i> 🐛 Проверить данные формы
+                                        </button>
+                                        <span class="ms-3 text-muted">Будет сохранено: <strong>@totalS2 записей</strong></span>
+                                    </div>
+                                </div>
+
+                                <div class="row mb-3">
+                                    <div class="col-md-12">
+                                        <div class="btn-group" role="group">
+                                            <button type="button" class="btn btn-outline-primary active" onclick="filterGroupsS2('fulltime')">👥 Очные (1бЧФ)</button>
+                                            <button type="button" class="btn btn-outline-secondary" onclick="filterGroupsS2('all')">📋 Все группы</button>
+                                        </div>
+                                        <span class="ms-3 text-muted" id="visibleCountS2"></span>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-striped table-hover table-sm semester-table" id="dataTableS2">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th width="50">#</th>
+                                                <th>📚 Дисциплина</th>
+                                                <th>👥 Группа</th>
+                                                <th>👨‍🏫 Преподаватель</th>
+                                                <th width="90">⏱️ Часы</th>
+                                                <th width="120">📋 Тип</th>
+                                                <th width="100">🏫 Ауд.</th>
+                                                <th>🎓 Степень и должность</th>
+                                                <th width="80">🚫</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @for (int i = 0; i < modelS2.Count; i++)
+                                            {
+                                                <tr class="@(modelS2[i].Group.Contains("1бзЧФ") ? "evening-group" : "day-group")">
+                                                    <td class="text-center">
+                                                        <input type="hidden" name="rows[@i].Id" value="@modelS2[i].Id" />
+                                                        <input type="hidden" name="rows[@i].Semester" value="2" />
+                                                        <strong>@modelS2[i].Id</strong>
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="rows[@i].Discipline" value="@modelS2[i].Discipline"
+                                                               class="form-control form-control-sm" placeholder="Название дисциплины" required />
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="rows[@i].Group" value="@modelS2[i].Group"
+                                                               class="form-control form-control-sm" placeholder="Название группы" required />
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="rows[@i].Teacher" value="@modelS2[i].Teacher"
+                                                               class="form-control form-control-sm" placeholder="ФИО преподавателя" required />
+                                                    </td>
+                                                    <td>
+                                                        <input type="number" name="rows[@i].Hours" value="@modelS2[i].Hours"
+                                                               class="form-control form-control-sm" min="1" max="500" step="1" required />
+                                                    </td>
+                                                    <td>
+                                                        <select name="rows[@i].LessonType" class="form-control form-control-sm">
+                                                            <option value="Лекция" selected="@(modelS2[i].LessonType == "Лекция" ? "selected" : null)">Лекция</option>
+                                                            <option value="Практика" selected="@(modelS2[i].LessonType == "Практика" ? "selected" : null)">Практика</option>
+                                                            <option value="Лабораторная" selected="@(modelS2[i].LessonType == "Лабораторная" ? "selected" : null)">Лабораторная</option>
+                                                        </select>
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="rows[@i].Auditorium" value="@modelS2[i].Auditorium"
+                                                               class="form-control form-control-sm" placeholder="Ауд." />
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="rows[@i].Title" value="@modelS2[i].Title"
+                                                               class="form-control form-control-sm" placeholder="Должность, степень" />
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <button type="button" class="btn btn-danger btn-sm" onclick="deleteRow(@modelS2[i].Id)" title="Удалить запись">
+                                                            <i class="fas fa-trash"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="mt-3">
+                                    <button type="submit" class="btn btn-success btn-lg">
+                                        <i class="fas fa-save"></i> 💾 Сохранить 2 семестр в БД
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 🔹 ИНФОРМАЦИЯ ДЛЯ ОТЛАДКИ -->
+            <div class="card mt-4 border-info">
+                <div class="card-header bg-info text-white">
+                    <h6 class="mb-0"><i class="fas fa-info-circle"></i> Информация для разработчика</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <strong>Структура данных формы:</strong>
+                            <ul class="small">
+                                <li><code>rows[0].Discipline</code> - название дисциплины</li>
+                                <li><code>rows[0].Group</code> - название группы</li>
+                                <li><code>rows[0].Teacher</code> - ФИО преподавателя</li>
+                                <li><code>rows[0].Hours</code> - количество часов</li>
+                                <li><code>rows[0].LessonType</code> - тип занятия</li>
+                                <li><code>rows[0].Auditorium</code> - номер аудитории</li>
+                                <li><code>rows[0].Title</code> - должность/степень</li>
+                                <li><code>rows[0].Semester</code> - семестр (1 или 2)</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Загруженные данные:</strong>
+                            <ul class="small">
+                                <li><strong>1 семестр:</strong> @totalS1 записей</li>
+                                <li><strong>2 семестр:</strong> @totalS2 записей</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="card mt-4">
+                <div class="card-body text-center py-5">
+                    <i class="fas fa-file-excel fa-4x text-muted mb-3"></i>
+                    <h4 class="text-muted">📁 Нет данных для отображения</h4>
+                    <p class="text-muted">Загрузите Excel файл, чтобы увидеть данные для редактирования.</p>
+                    <div class="mt-3">
+                        <small class="text-muted">
+                            Ожидаемая структура Excel: листы <strong>"1 семестр"</strong> и <strong>"2 семестр"</strong>
+                            | часы в столбцах E (Лекция), F (Практика), G (Лабораторная), H (КСР)
+                        </small>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<form asp-action="DeleteRow" method="post" id="deleteForm" style="display: none;">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" id="deleteId" />
+</form>
+
+@section Scripts {
+    <script>
+        function filterTable(tableId, countId, mode) {
+            const rows = document.querySelectorAll(`#${tableId} tbody tr`);
+            let visible = 0;
+            rows.forEach(row => {
+                const input = row.querySelector('input[name$=".Group"]');
+                if (!input) return;
+                const isEvening = (input.value || '').includes('1бзЧФ');
+                if (mode === 'fulltime' && isEvening) {
+                    row.style.display = 'none';
+                } else {
+                    row.style.display = '';
+                    visible++;
+                }
+            });
+            document.getElementById(countId).textContent = 'Видно: ' + visible;
+        }
+
+        function filterGroupsS1(mode) {
+            filterTable('dataTableS1', 'visibleCountS1', mode);
+            document.querySelectorAll('#sem1 .btn-group .btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function filterGroupsS2(mode) {
+            filterTable('dataTableS2', 'visibleCountS2', mode);
+            document.querySelectorAll('#sem2 .btn-group .btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function deleteRow(id) {
+            if (confirm('❌ Вы уверены, что хотите удалить эту запись?')) {
+                document.getElementById('deleteId').value = id;
+                document.getElementById('deleteForm').submit();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            filterTable('dataTableS1', 'visibleCountS1', 'fulltime');
+            filterTable('dataTableS2', 'visibleCountS2', 'fulltime');
+        });
+
+        document.querySelectorAll('.semester-form').forEach(form => {
+            form.addEventListener('submit', function (e) {
+                let isValid = true;
+                const inputs = this.querySelectorAll('input[required]');
+                inputs.forEach(input => {
+                    if (!input.value.trim()) {
+                        isValid = false;
+                        input.classList.add('is-invalid');
+                    } else {
+                        input.classList.remove('is-invalid');
+                    }
+                });
+                if (!isValid) {
+                    e.preventDefault();
+                    alert('❌ Заполните все обязательные поля!');
+                }
+            });
+        });
+    </script>
+
+    <style>
+        .bg-warning-light { background-color: #fff3cd !important; }
+        .semester-table { font-size: 0.9rem; }
+        .nav-tabs .nav-link { font-weight: 500; }
+        .nav-tabs .nav-link.active { font-weight: 700; }
+        .card { box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); }
+    </style>
+}

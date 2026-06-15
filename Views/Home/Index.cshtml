@@ -1,0 +1,127 @@
+﻿@* WebApplication/Views/Home/Index.cshtml *@
+
+@{
+    ViewData["Title"] = "Генератор расписания ЧФ ПНИПУ";
+}
+
+<div class="text-center">
+    <h1 class="display-4">🎓 Генератор расписания</h1>
+    <p class="lead">Чайковский филиал ПНИПУ</p>
+
+    <div class="row mt-5">
+        <div class="col-md-8 mx-auto">
+            <!-- 🔹 КНОПКА СКАЧИВАНИЯ РАСПИСАНИЯ -->
+            @if (ViewBag.HasData)
+            {
+                <div class="card mb-4 border-success">
+                    <div class="card-body">
+                        <h5 class="card-title text-success">✅ Данные готовы к генерации</h5>
+                        <p class="card-text">В базе данных есть информация для создания расписания.</p>
+                        <a href="@Url.Action("DownloadScheduleExcel", "Home")"
+                       class="btn btn-success btn-lg">
+                            📥 Скачать расписание Excel
+                        </a>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card mb-4 border-warning">
+                    <div class="card-body">
+                        <h5 class="card-title text-warning">⚠️ Данные отсутствуют</h5>
+                        <p class="card-text">Для генерации расписания необходимо сначала загрузить данные.</p>
+                        <a href="@Url.Action("UploadExcel", "Home")"
+                       class="btn btn-primary btn-lg">
+                            📥 Загрузка и редактирование данных расписания
+                        </a>
+                    </div>
+                </div>
+            }
+
+            <!-- 🔹 СТАТИСТИКА БД -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">📊 Статистика базы данных</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="stat-item">
+                                <h6>👨‍🏫 Преподаватели</h6>
+                                <span class="badge bg-primary">@ViewBag.TeachersCount</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="stat-item">
+                                <h6>👥 Группы</h6>
+                                <span class="badge bg-info">@ViewBag.GroupsCount</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="stat-item">
+                                <h6>📚 Дисциплины</h6>
+                                <span class="badge bg-success">@ViewBag.DisciplinesCount</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-md-4">
+                            <div class="stat-item">
+                                <h6>🏫 Аудитории</h6>
+                                <span class="badge bg-secondary">@ViewBag.AuditoriaCount</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="stat-item">
+                                <h6>🔗 Связи</h6>
+                                <span class="badge bg-warning">@ViewBag.DtgCount</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="stat-item">
+                                <h6>🏢 Департаменты</h6>
+                                <span class="badge bg-dark">@ViewBag.DepartmentsCount</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 🔹 БЫСТРЫЕ ДЕЙСТВИЯ -->
+            <div class="mt-4">
+                <div class="btn-group" role="group">
+                    <a href="@Url.Action("UploadExcel", "Home")" class="btn btn-outline-primary">
+                        📥 Загрузка и редактирование данных расписания
+                    </a>
+                    <a href="@Url.Action("DownloadAllTablesExcel", "Home")" class="btn btn-outline-secondary">
+                        📊 Выгрузить все таблицы
+                    </a>
+                    @if (ViewBag.HasData)
+                    {
+                        <a href="@Url.Action("DownloadScheduleExcel", "Home")" class="btn btn-outline-success">
+                            📥 Скачать расписание
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .stat-item {
+        padding: 10px;
+        text-align: center;
+    }
+
+        .stat-item h6 {
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+    .badge {
+        font-size: 1.1rem;
+        padding: 8px 12px;
+    }
+</style>

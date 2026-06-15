@@ -1,0 +1,57 @@
+﻿@model WebApplication.Models.ScheduleData
+@using System.Linq
+@{
+    ViewData["Title"] = "Данные расписания";
+}
+
+<div class="container">
+    <h2>Извлеченные данные</h2>
+
+    <div class="row mt-4">
+        <div class="col-md-4">
+            <h3>Дисциплины (@Model.Disciplines.Count)</h3>
+            <ul class="list-group">
+                @foreach (var discipline in Model.Disciplines)
+                {
+                    <li class="list-group-item">
+                        <strong>@discipline.Name</strong>
+                        <div>
+                            Преподаватели:
+                            @string.Join(", ",
+                        discipline.DisciplineTeacherGroups.Select(dtg => dtg.Teacher.FullName))
+                        </div>
+                        <div>
+                            Группы:
+                            @string.Join(", ",
+                        discipline.DisciplineTeacherGroups.Select(dtg => dtg.Group.Name))
+                        </div>
+                    </li>
+                }
+            </ul>
+        </div>
+
+        <div class="col-md-4">
+            <h3>Преподаватели (@Model.Teachers.Count)</h3>
+            <ul class="list-group">
+                @foreach (var teacher in Model.Teachers)
+                {
+                    <li class="list-group-item">@teacher</li>
+                }
+            </ul>
+        </div>
+
+        <div class="col-md-4">
+            <h3>Группы (@Model.Groups.Count)</h3>
+            <ul class="list-group">
+                @foreach (var group in Model.Groups)
+                {
+                    <li class="list-group-item">@group</li>
+                }
+            </ul>
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <a href="/Home/GenerateSchedule" class="btn btn-primary">Сгенерировать расписание</a>
+    </div>
+</div>

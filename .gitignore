@@ -1,0 +1,23 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+packages/
+*.nupkg
+*.log
+
+## Visual Studio
+.vs/
+*.sln.ide/
+.DS_Store
+
+## JetBrains Rider
+.idea/
+*.sln.iml
+
+## Publish
+publish/

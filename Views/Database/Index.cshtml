@@ -1,0 +1,733 @@
+﻿@model WebApplication.Controllers.DatabaseViewModel
+@{
+    ViewData["Title"] = "Управление базой данных";
+}
+
+<div class="container-fluid">
+    <!-- 📊 ЗАГОЛОВОК И СТАТИСТИКА -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h1 class="display-6">📊 Управление базой данных</h1>
+            <p class="text-muted">
+                <span class="badge bg-primary">@Model.Teachers.Count преподавателей</span>
+                <span class="badge bg-info">@Model.Groups.Count групп</span>
+                <span class="badge bg-success">@Model.Disciplines.Count дисциплин</span>
+                <span class="badge bg-warning">@Model.DisciplineTeacherGroups.Count связей</span>
+                <span class="badge bg-secondary">@Model.Departments.Count департаментов</span>
+                <span class="badge bg-dark">@Model.Auditoria.Count аудиторий</span>
+            </p>
+        </div>
+    </div>
+
+    <!-- 🔔 СООБЩЕНИЯ -->
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- ⚠️ КНОПКА ОЧИСТКИ БД -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <button type="button" class="btn btn-danger mb-2" data-bs-toggle="modal" data-bs-target="#clearDbModal">
+                🗑️ Очистка БД
+            </button>
+            <a href="@Url.Action("UploadExcel", "Home")" class="btn btn-secondary mb-2">← К загрузке Excel</a>
+            <a href="@Url.Action("Index", "Home")" class="btn btn-outline-secondary mb-2">На главную</a>
+        </div>
+    </div>
+
+    <!-- 📋 ТАБЫ ДЛЯ РАЗНЫХ ТАБЛИЦ -->
+    <ul class="nav nav-tabs" id="dbTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="teachers-tab" data-bs-toggle="tab" data-bs-target="#teachers" type="button">
+                👨‍🏫 Преподаватели (@Model.Teachers.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="groups-tab" data-bs-toggle="tab" data-bs-target="#groups" type="button">
+                👥 Группы (@Model.Groups.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="disciplines-tab" data-bs-toggle="tab" data-bs-target="#disciplines" type="button">
+                📚 Дисциплины (@Model.Disciplines.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="links-tab" data-bs-toggle="tab" data-bs-target="#links" type="button">
+                🔗 Связи (@Model.DisciplineTeacherGroups.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="departments-tab" data-bs-toggle="tab" data-bs-target="#departments" type="button">
+                🏢 Департаменты (@Model.Departments.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="auditoria-tab" data-bs-toggle="tab" data-bs-target="#auditoria" type="button">
+                🏫 Аудитории (@Model.Auditoria.Count)
+            </button>
+        </li>
+    </ul>
+
+    <!-- 📊 СОДЕРЖИМОЕ ТАБОВ -->
+    <div class="tab-content border border-top-0 p-3" id="dbTabsContent">
+
+        <!-- 👨‍🏫 ТАБ ПРЕПОДАВАТЕЛЕЙ -->
+        <div class="tab-pane fade show active" id="teachers" role="tabpanel">
+            <!-- Форма для добавления нового преподавателя -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">➕ Добавить нового преподавателя</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" asp-action="AddTeacher">
+                        @Html.AntiForgeryToken()
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">ФИО *</label>
+                                <input type="text" class="form-control" placeholder="Иванов Иван Иванович"
+                                       name="FullName" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Должность / ученая степень</label>
+                                <input type="text" class="form-control" placeholder="доц., к.т.н."
+                                       name="Title">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Департамент</label>
+                                <select class="form-select" name="DepartmentId">
+                                    @foreach (var dept in Model.Departments)
+                                    {
+                                        <option value="@dept.Id">@dept.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-1 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary w-100">➕</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Таблица преподавателей -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">📋 Список преподавателей</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>ФИО</th>
+                                    <th>Должность</th>
+                                    <th>Департамент</th>
+                                    <th>Дисциплин</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var teacher in Model.Teachers)
+                                {
+                                    var disciplineCount = Model.Disciplines.Count(d => d.TeacherId == teacher.Id);
+                                    <tr>
+                                        <td>@teacher.Id</td>
+                                        <td>
+                                            <form method="post" asp-action="EditTeacher" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@teacher.Id">
+                                                <div class="input-group input-group-sm">
+                                                    <input type="text" class="form-control"
+                                                       name="FullName" value="@teacher.FullName">
+                                                </div>
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <form method="post" asp-action="EditTeacher" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@teacher.Id">
+                                                <input type="text" class="form-control form-control-sm"
+                                                   name="Title" value="@teacher.Title">
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <form method="post" asp-action="EditTeacher" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@teacher.Id">
+                                                <select class="form-select form-select-sm" name="DepartmentId">
+                                                    @foreach (var dept in Model.Departments)
+                                                    {
+                                                        <option value="@dept.Id" selected="@(dept.Id == teacher.DepartmentId)">
+                                                            @dept.Name
+                                                        </option>
+                                                    }
+                                                </select>
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-info">@disciplineCount</span>
+                                        </td>
+                                        <td>
+                                            <form method="post" asp-action="EditTeacher" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@teacher.Id">
+                                                <button type="submit" class="btn btn-sm btn-success" title="Сохранить">
+                                                    💾
+                                                </button>
+                                            </form>
+
+                                            <form method="post" asp-action="DeleteTeacher" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@teacher.Id">
+                                                <button type="submit" class="btn btn-sm btn-danger"
+                                                    onclick="return confirm('Удалить преподавателя @teacher.FullName?')"
+                                                    title="Удалить">
+                                                    ❌
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 👥 ТАБ ГРУПП -->
+        <div class="tab-pane fade" id="groups" role="tabpanel">
+            <!-- Форма для добавления новой группы -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">➕ Добавить новую группу</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" asp-action="AddGroup">
+                        @Html.AntiForgeryToken()
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Название группы *</label>
+                                <input type="text" class="form-control" placeholder="АСУ-24-1бЧФ"
+                                       name="Name" required>
+                                <small class="text-muted">Формат: [направление]-[год]-[номер]б[з]ЧФ</small>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label">Департамент</label>
+                                <select class="form-select" name="DepartmentId">
+                                    @foreach (var dept in Model.Departments)
+                                    {
+                                        <option value="@dept.Id">@dept.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-1 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary w-100">➕</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Таблица групп -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">📋 Список групп</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Название</th>
+                                    <th>Тип</th>
+                                    <th>Департамент</th>
+                                    <th>Дисциплин</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var group in Model.Groups)
+                                {
+                                    var linkCount = Model.DisciplineTeacherGroups.Count(dtg => dtg.GroupId == group.Id);
+                                    <tr>
+                                        <td>@group.Id</td>
+                                        <td>
+                                            <form method="post" asp-action="EditGroup" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@group.Id">
+                                                <div class="input-group input-group-sm">
+                                                    <input type="text" class="form-control"
+                                                       name="Name" value="@group.Name">
+                                                </div>
+                                            </form>
+                                        </td>
+                                        <td>
+                                            @if (group.Name.Contains("бз"))
+                                            {
+                                                <span class="badge bg-warning">Вечерняя</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-info">Дневная</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <form method="post" asp-action="EditGroup" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@group.Id">
+                                                <select class="form-select form-select-sm" name="DepartmentId">
+                                                    @foreach (var dept in Model.Departments)
+                                                    {
+                                                        <option value="@dept.Id" selected="@(dept.Id == group.DepartmentId)">
+                                                            @dept.Name
+                                                        </option>
+                                                    }
+                                                </select>
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-info">@linkCount</span>
+                                        </td>
+                                        <td>
+                                            <form method="post" asp-action="EditGroup" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@group.Id">
+                                                <button type="submit" class="btn btn-sm btn-success" title="Сохранить">
+                                                    💾
+                                                </button>
+                                            </form>
+
+                                            <form method="post" asp-action="DeleteGroup" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@group.Id">
+                                                <button type="submit" class="btn btn-sm btn-danger"
+                                                    onclick="return confirm('Удалить группу @group.Name?')"
+                                                    title="Удалить">
+                                                    ❌
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 📚 ТАБ ДИСЦИПЛИН -->
+        <div class="tab-pane fade" id="disciplines" role="tabpanel">
+            <!-- Форма для добавления новой дисциплины -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">➕ Добавить новую дисциплину</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" asp-action="AddDiscipline">
+                        @Html.AntiForgeryToken()
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Название дисциплины *</label>
+                                <input type="text" class="form-control" placeholder="Математика"
+                                       name="Name" required>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Часы *</label>
+                                <input type="number" class="form-control" placeholder="64"
+                                       name="Hours" required min="1">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Преподаватель</label>
+                                <select class="form-select" name="TeacherId">
+                                    <option value="">-- Выберите преподавателя --</option>
+                                    @foreach (var teacher in Model.Teachers)
+                                    {
+                                        <option value="@teacher.Id">@teacher.FullName</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Департамент</label>
+                                <select class="form-select" name="DepartmentId">
+                                    @foreach (var dept in Model.Departments)
+                                    {
+                                        <option value="@dept.Id">@dept.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-1 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary w-100">➕</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Таблица дисциплин -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">📋 Список дисциплин</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Название</th>
+                                    <th>Часы</th>
+                                    <th>Преподаватель</th>
+                                    <th>Департамент</th>
+                                    <th>Групп</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var disc in Model.Disciplines)
+                                {
+                                    var groupCount = Model.DisciplineTeacherGroups.Count(dtg => dtg.DisciplineId == disc.Id);
+                                    <tr>
+                                        <td>@disc.Id</td>
+                                        <td>
+                                            <form method="post" asp-action="EditDiscipline" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@disc.Id">
+                                                <input type="text" class="form-control form-control-sm"
+                                                   name="Name" value="@disc.Name">
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <form method="post" asp-action="EditDiscipline" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@disc.Id">
+                                                <input type="number" class="form-control form-control-sm"
+                                                   name="Hours" value="@disc.Hours" min="1">
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <form method="post" asp-action="EditDiscipline" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@disc.Id">
+                                                <select class="form-select form-select-sm" name="TeacherId">
+                                                    <option value="">-- Нет --</option>
+                                                    @foreach (var teacher in Model.Teachers)
+                                                    {
+                                                        <option value="@teacher.Id" selected="@(teacher.Id == disc.TeacherId)">
+                                                            @teacher.FullName
+                                                        </option>
+                                                    }
+                                                </select>
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <form method="post" asp-action="EditDiscipline" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@disc.Id">
+                                                <select class="form-select form-select-sm" name="DepartmentId">
+                                                    @foreach (var dept in Model.Departments)
+                                                    {
+                                                        <option value="@dept.Id" selected="@(dept.Id == disc.DepartmentId)">
+                                                            @dept.Name
+                                                        </option>
+                                                    }
+                                                </select>
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-info">@groupCount</span>
+                                        </td>
+                                        <td>
+                                            <form method="post" asp-action="EditDiscipline" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@disc.Id">
+                                                <button type="submit" class="btn btn-sm btn-success" title="Сохранить">
+                                                    💾
+                                                </button>
+                                            </form>
+
+                                            <form method="post" asp-action="DeleteDiscipline" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@disc.Id">
+                                                <button type="submit" class="btn btn-sm btn-danger"
+                                                    onclick="return confirm('Удалить дисциплину @disc.Name?')"
+                                                    title="Удалить">
+                                                    ❌
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 🔗 ТАБ СВЯЗЕЙ -->
+        <div class="tab-pane fade" id="links" role="tabpanel">
+            <!-- Форма для добавления новой связи -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">➕ Добавить новую связь</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" asp-action="AddLink">
+                        @Html.AntiForgeryToken()
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label">Дисциплина *</label>
+                                <select class="form-select" name="disciplineId" required>
+                                    <option value="">-- Выберите дисциплину --</option>
+                                    @foreach (var disc in Model.Disciplines)
+                                    {
+                                        <option value="@disc.Id">@disc.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Преподаватель *</label>
+                                <select class="form-select" name="teacherId" required>
+                                    <option value="">-- Выберите преподавателя --</option>
+                                    @foreach (var teacher in Model.Teachers)
+                                    {
+                                        <option value="@teacher.Id">@teacher.FullName</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Группа *</label>
+                                <select class="form-select" name="groupId" required>
+                                    <option value="">-- Выберите группу --</option>
+                                    @foreach (var group in Model.Groups)
+                                    {
+                                        <option value="@group.Id">@group.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Аудитория</label>
+                                <select class="form-select" name="auditoriumId">
+                                    @foreach (var auditorium in Model.Auditoria)
+                                    {
+                                        <option value="@auditorium.Id">@auditorium.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-1 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary w-100">➕</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Таблица связей -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">📋 Список связей</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Дисциплина</th>
+                                    <th>Преподаватель</th>
+                                    <th>Группа</th>
+                                    <th>Аудитория</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var link in Model.DisciplineTeacherGroups)
+                                {
+                                    <tr>
+                                        <td>@link.Id</td>
+                                        <td>@link.Discipline?.Name</td>
+                                        <td>@link.Teacher?.FullName</td>
+                                        <td>@link.Group?.Name</td>
+                                        <td>@link.Auditorium?.Name</td>
+                                        <td>
+                                            <form method="post" asp-action="DeleteLink" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@link.Id">
+                                                <button type="submit" class="btn btn-sm btn-danger"
+                                                    onclick="return confirm('Удалить эту связь?')"
+                                                    title="Удалить">
+                                                    ❌
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 🏢 ТАБ ДЕПАРТАМЕНТОВ -->
+        <div class="tab-pane fade" id="departments" role="tabpanel">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">🏢 Департаменты</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Название</th>
+                                    <th>Преподавателей</th>
+                                    <th>Групп</th>
+                                    <th>Дисциплин</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var dept in Model.Departments)
+                                {
+                                    var teacherCount = Model.Teachers.Count(t => t.DepartmentId == dept.Id);
+                                    var groupCount = Model.Groups.Count(g => g.DepartmentId == dept.Id);
+                                    var disciplineCount = Model.Disciplines.Count(d => d.DepartmentId == dept.Id);
+                                    <tr>
+                                        <td>@dept.Id</td>
+                                        <td>@dept.Name</td>
+                                        <td><span class="badge bg-primary">@teacherCount</span></td>
+                                        <td><span class="badge bg-info">@groupCount</span></td>
+                                        <td><span class="badge bg-success">@disciplineCount</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 🏫 ТАБ АУДИТОРИЙ -->
+        <div class="tab-pane fade" id="auditoria" role="tabpanel">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">🏫 Аудитории</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Название</th>
+                                    <th>Использований</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var auditorium in Model.Auditoria)
+                                {
+                                    var usageCount = Model.DisciplineTeacherGroups.Count(dtg => dtg.AuditoriumId == auditorium.Id);
+                                    <tr>
+                                        <td>@auditorium.Id</td>
+                                        <td>@auditorium.Name</td>
+                                        <td><span class="badge bg-warning">@usageCount</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ⚠️ МОДАЛЬНОЕ ОКНО ДЛЯ ОЧИСТКИ БД -->
+<div class="modal fade" id="clearDbModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">⚠️ Очистка базы данных</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Вы уверены, что хотите очистить все сведения из базы данных?</p>
+                <div class="alert alert-danger">
+                    <strong>Внимание!</strong> Это действие нельзя отменить. Будут удалены все преподаватели, группы, дисциплины и связи.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">❌ Нет, отменить</button>
+                <form method="post" asp-action="ClearDatabase">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-danger">✅ Да, очистить БД</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Активация табов при загрузке
+        document.addEventListener('DOMContentLoaded', function () {
+            var triggerTabList = [].slice.call(document.querySelectorAll('#dbTabs button'))
+            triggerTabList.forEach(function (triggerEl) {
+                var tabTrigger = new bootstrap.Tab(triggerEl)
+                triggerEl.addEventListener('click', function (event) {
+                    event.preventDefault()
+                    tabTrigger.show()
+                })
+            })
+        });
+    </script>
+}
+
+<style>
+    .table th {
+        background-color: #f8f9fa;
+        font-weight: 600;
+    }
+
+    .nav-tabs .nav-link {
+        font-weight: 500;
+    }
+
+    .badge {
+        font-size: 0.85em;
+    }
+
+    .form-control-sm {
+        min-width: 150px;
+    }
+
+    .modal-backdrop {
+        z-index: 1040;
+    }
+
+    .modal {
+        z-index: 1050;
+    }
+
+    .input-group-sm {
+        width: 200px;
+    }
+</style>

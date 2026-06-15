@@ -1,0 +1,186 @@
+﻿@using WebApplication.Models
+@using WebApplication.Models.DbGenerated
+
+@{
+    var teachers = ViewBag.Teachers as List<Teacher>;
+    var selectedTeacherId = ViewBag.SelectedTeacherId as int?;
+    var availability = ViewBag.Availability as List<TeacherAvailability>;
+}
+
+<h2>Доступность преподавателей</h2>
+
+<!-- 🔹 ПРАВИЛА СТАТУСОВ -->
+<div class="card mb-3 border-info">
+    <div class="card-body py-2">
+        <strong>Правила доступности:</strong>
+        <span class="badge bg-success ms-2">🟢 Можно (1)</span> — обязательно ставить пару в этот слот
+        <span class="badge bg-danger ms-2">🔴 Нельзя (2)</span> — запрещено ставить пару
+        <span class="badge bg-light text-dark ms-2 border">⬜ Нейтрально (0)</span> — можно ставить или нет (по умолчанию)
+    </div>
+</div>
+
+<form method="get">
+    <select name="teacherId" class="form-control" style="width:300px; display:inline-block;">
+        <option value="">-- Выберите преподавателя --</option>
+        @foreach (var t in teachers)
+        {
+            <option value="@t.Id" selected="@(selectedTeacherId == t.Id)">
+                @t.FullDisplayName
+            </option>
+        }
+    </select>
+
+    <button class="btn btn-primary">Отобразить</button>
+</form>
+
+<br />
+
+<form method="post" enctype="multipart/form-data" asp-action="UploadTeacherAvailability">
+    <input type="file" name="file" />
+    <button class="btn btn-success">Загрузить Excel</button>
+</form>
+
+<br />
+
+<div>
+    <button class="btn btn-success" onclick="setMode(1)">Можно</button>
+    <button class="btn btn-danger" onclick="setMode(2)">Нельзя</button>
+    <button class="btn btn-outline-warning" onclick="setMode(0)">Нейтрально</button>
+</div>
+
+<br />
+
+@if (selectedTeacherId != null)
+{
+    <table class="table table-bordered text-center">
+        <thead>
+            <tr>
+                <th>Пара / Неделя</th>
+                <th>ПН</th>
+                <th>ВТ</th>
+                <th>СР</th>
+                <th>ЧТ</th>
+                <th>ПТ</th>
+                <th>СБ</th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (int pair = 0; pair < 7; pair++)
+            {
+                for (int week = 0; week < 2; week++)
+                {
+                    <tr>
+                        <td>@(pair + 1) пара / @(week + 1) неделя</td>
+
+                        @for (int day = 0; day < 6; day++)
+                        {
+                            var cell = availability?
+                            .FirstOrDefault(a =>
+                            a.Week == week &&
+                            a.Day == day &&
+                            a.Pair == pair);
+
+                            int status = cell?.Status ?? 0;
+
+                            string color = status == 1 ? "lightgreen"
+                            : status == 2 ? "#ff6b6b"
+                            : "white";
+
+                            <td style="background:@color"
+                onclick="updateCell(this, @selectedTeacherId, @week, @day, @pair)">
+                            </td>
+                        }
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+}
+
+<br />
+
+@if (selectedTeacherId != null)
+{
+    <div>
+        <button class="btn btn-success" onclick="saveAll(@selectedTeacherId)">
+            💾 Сохранить
+        </button>
+
+        <button class="btn btn-warning" onclick="resetChanges()">
+            ❌ Отменить изменения
+        </button>
+    </div>
+}
+
+<script>
+    let currentMode = 1;
+
+    // 🔥 хранение изменений
+    let changes = {};
+
+    function key(week, day, pair) {
+        return `${week}_${day}_${pair}`;
+    }
+
+    function setMode(mode) {
+        currentMode = mode;
+    }
+
+    function updateCell(td, teacherId, week, day, pair) {
+
+        let k = key(week, day, pair);
+
+        changes[k] = {
+            week: week,
+            day: day,
+            pair: pair,
+            status: currentMode
+        };
+
+        paint(td, currentMode);
+    }
+
+    function paint(td, status) {
+        if (status === 1) td.style.background = 'lightgreen';
+        else if (status === 2) td.style.background = '#ff6b6b';
+        else td.style.background = 'white';
+    }
+
+    // 💾 СОХРАНИТЬ
+    function saveAll(teacherId) {
+
+        let data = Object.values(changes);
+        console.log("DATA:", data);
+        fetch('/Home/SaveAvailabilityBulk', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                teacherId: teacherId,
+                data: data
+            })
+        })
+            .then(async res => {
+                if (!res.ok) {
+                    let text = await res.text();
+                    throw new Error(text);
+                }
+                return res.text();
+            })
+            .then(() => {
+                alert("Сохранено!");
+                location.reload();
+            })
+            .catch(err => {
+                console.error(err);
+                alert("Ошибка при сохранении:\n" + err.message);
+            });
+    }
+
+    // ❌ ОТМЕНА ИЗМЕНЕНИЙ
+    function resetChanges() {
+        changes = {};
+        location.reload();
+    }
+</script>

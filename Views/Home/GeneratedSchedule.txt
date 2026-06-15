@@ -1,0 +1,253 @@
+﻿@model WebApplication.Models.ScheduleDisplayViewModel
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = "Сгенерированное расписание";
+}
+
+<style>
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background: #f8f9fa;
+    }
+
+    .schedule-container {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        margin: 15px auto;
+        max-width: 98%;
+        box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+    }
+
+    .top-buttons {
+        margin-bottom: 15px;
+        display: flex;
+        gap: 10px;
+    }
+
+    .schedule-layout {
+        display: flex;
+        gap: 15px;
+    }
+
+    .storage-column {
+        width: 130px;
+        background: #f1f3f5;
+        border: 2px dashed #adb5bd;
+        border-radius: 8px;
+        padding: 10px;
+        overflow-y: auto;
+        max-height: 80vh;
+    }
+
+    .storage-slot {
+        border: 1px solid #ced4da;
+        padding: 6px;
+        margin-bottom: 6px;
+        min-height: 60px;
+        background: white;
+    }
+
+    .schedule-scroll {
+        overflow: auto;
+        max-height: 80vh;
+        border: 2px solid #dee2e6;
+        border-radius: 8px;
+        flex: 1;
+    }
+
+    .schedule-table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 1200px;
+    }
+
+        .schedule-table th,
+        .schedule-table td {
+            border: 1px solid #dee2e6;
+            text-align: center;
+            vertical-align: middle;
+            padding: 6px;
+        }
+
+    .lesson-cell {
+        min-width: 200px;
+        height: 90px;
+        cursor: grab;
+    }
+
+        .lesson-cell.dragging {
+            opacity: 0.4;
+        }
+
+        .lesson-cell.drag-over {
+            outline: 3px dashed #007bff;
+        }
+
+    .empty-lesson {
+        color: #adb5bd;
+        font-style: italic;
+    }
+</style>
+
+<div class="schedule-container">
+
+    <div class="top-buttons">
+        <button class="btn btn-success btn-sm" onclick="downloadEditedSchedule()">
+            Скачать расписание (Excel формат ПНИПУ)
+        </button>
+
+        <a href="@Url.Action("UploadExcel")" class="btn btn-secondary btn-sm">
+            Назад
+        </a>
+    </div>
+
+    <div class="schedule-layout">
+
+        <div class="storage-column" id="lessonStorage">
+            <strong>Хранилище</strong>
+            @for (int i = 0; i < 20; i++)
+            {
+                <div class="storage-slot lesson-cell empty-lesson" draggable="true">—</div>
+            }
+        </div>
+
+        <div class="schedule-scroll">
+            @Html.Raw(RenderScheduleTable(Model.DaySchedule, Model.DayGroups))
+        </div>
+
+    </div>
+</div>
+
+<form id="downloadForm" method="post" action="@Url.Action("DownloadEditedScheduleExcel")">
+    <input type="hidden" name="scheduleJson" id="scheduleJson" />
+</form>
+
+@{
+    string RenderScheduleTable(WebApplication.Models.Schedule schedule, List<string> groups)
+    {
+        var output = new System.Text.StringBuilder();
+
+        var sortedGroups = groups
+            .Select(g =>
+            {
+                var parts = g.Split('-');
+                int year = 0;
+                if (parts.Length >= 2)
+                    int.TryParse(parts[1], out year);
+                return new { Name = g, Year = year };
+            })
+            .OrderByDescending(g => g.Year)
+            .ThenBy(g => g.Name)
+            .Select(g => g.Name)
+            .ToList();
+
+        output.AppendLine("<table class='schedule-table' id='editableSchedule'>");
+        output.AppendLine("<thead><tr><th>ДЕНЬ</th><th>ПАРА</th>");
+
+        foreach (var g in sortedGroups)
+            output.AppendLine($"<th>{g}</th>");
+
+        output.AppendLine("</tr></thead><tbody>");
+
+        var days = new[] { "ПОНЕДЕЛЬНИК", "ВТОРНИК", "СРЕДА", "ЧЕТВЕРГ", "ПЯТНИЦА", "СУББОТА" };
+
+        for (int d = 0; d < 6; d++)
+        {
+            for (int p = 0; p < 7; p++)
+            {
+                output.AppendLine("<tr>");
+
+                if (p == 0)
+                    output.AppendLine($"<td rowspan='7'>{days[d]}</td>");
+
+                output.AppendLine($"<td>{p + 1}</td>");
+
+                foreach (var g in sortedGroups)
+                {
+                    string lesson = schedule.GroupSchedules[g][d][p];
+                    lesson = lesson?.Replace("\n", " | ") ?? "";
+
+                    output.AppendLine($"<td class='lesson-cell' draggable='true'>{lesson}</td>");
+                }
+
+                output.AppendLine("</tr>");
+            }
+        }
+
+        output.AppendLine("</tbody></table>");
+        return output.ToString();
+    }
+}
+
+@section Scripts{
+    <script>
+
+        let dragged = null;
+
+        document.addEventListener("DOMContentLoaded", function () {
+
+            document.querySelectorAll(".lesson-cell").forEach(cell => {
+
+                cell.addEventListener("dragstart", function () {
+                    dragged = this;
+                    this.classList.add("dragging");
+                });
+
+                cell.addEventListener("dragend", function () {
+                    this.classList.remove("dragging");
+                });
+
+                cell.addEventListener("dragover", function (e) {
+                    e.preventDefault();
+                });
+
+                cell.addEventListener("drop", function (e) {
+                    e.preventDefault();
+                    if (dragged && dragged !== this) {
+                        let temp = this.innerHTML;
+                        this.innerHTML = dragged.innerHTML;
+                        dragged.innerHTML = temp;
+                    }
+                });
+
+            });
+        });
+
+       function downloadEditedSchedule() {
+
+    let table = document.getElementById("editableSchedule");
+    let data = {};
+
+    let headers = table.rows[0].cells;
+
+    for (let c = 2; c < headers.length; c++) {
+        let group = headers[c].innerText;
+        data[group] = [];
+        for (let d = 0; d < 6; d++)
+            data[group].push(new Array(7).fill(""));
+    }
+
+    for (let r = 1; r < table.rows.length; r++) {
+
+        let row = table.rows[r];
+        let dayIndex = Math.floor((r - 1) / 7);
+        let pairIndex = (r - 1) % 7;
+
+        for (let c = 2; c < row.cells.length; c++) {
+
+            let group = headers[c].innerText;
+            let value = row.cells[c].innerText.trim();
+
+            data[group][dayIndex][pairIndex] = value;
+        }
+    }
+
+    document.getElementById("scheduleJson").value = JSON.stringify(data);
+    document.getElementById("downloadForm").submit();
+}
+
+
+    </script>
+}
