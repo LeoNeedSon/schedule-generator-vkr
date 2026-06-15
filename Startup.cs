@@ -169,6 +169,29 @@ namespace WebApplication
                         context.Database.EnsureCreated();
                         logger.LogInformation("✅ Схема базы данных проверена/создана");
 
+                        // 🔹 ДОБАВЛЯЕМ MISSING КОЛОНКИ (для случаев, когда БД создана старой версией кода)
+                        try
+                        {
+                            using var alterCmd = context.Database.GetDbConnection().CreateCommand();
+                            alterCmd.CommandText = "SELECT column_name FROM information_schema.columns WHERE table_name='disciplines' AND column_name='Semester'";
+                            context.Database.OpenConnection();
+                            var semesterColExists = alterCmd.ExecuteScalar() != null;
+                            context.Database.CloseConnection();
+                            if (!semesterColExists)
+                            {
+                                using var addCmd = context.Database.GetDbConnection().CreateCommand();
+                                addCmd.CommandText = "ALTER TABLE disciplines ADD COLUMN \"Semester\" integer NOT NULL DEFAULT 1";
+                                context.Database.OpenConnection();
+                                addCmd.ExecuteNonQuery();
+                                context.Database.CloseConnection();
+                                logger.LogInformation("✅ Добавлена колонка Semester в таблицу disciplines");
+                            }
+                        }
+                        catch (Exception exCol)
+                        {
+                            logger.LogWarning($"⚠️ Не удалось проверить/добавить колонку Semester: {exCol.Message}");
+                        }
+
                         // 🔹 ПРОВЕРЯЕМ СТРУКТУРУ ТАБЛИЦ
                         try
                         {
