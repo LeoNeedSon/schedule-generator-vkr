@@ -59,8 +59,20 @@ namespace WebApplication
             // 🔹 РЕГИСТРАЦИЯ СЕРВИСОВ
             services.AddTransient<ScheduleGenerator>();
 
+            var connStr = Configuration.GetConnectionString("PostgresConnection")
+                ?? Environment.GetEnvironmentVariable("DATABASE_URL");
+            if (string.IsNullOrEmpty(connStr))
+            {
+                // Fallback: build from Railway's individual PG env vars
+                var pgHost = Environment.GetEnvironmentVariable("PGHOST") ?? "localhost";
+                var pgPort = Environment.GetEnvironmentVariable("PGPORT") ?? "5432";
+                var pgDb = Environment.GetEnvironmentVariable("PGDATABASE") ?? "universitydb";
+                var pgUser = Environment.GetEnvironmentVariable("PGUSER") ?? "postgres";
+                var pgPass = Environment.GetEnvironmentVariable("PGPASSWORD") ?? "";
+                connStr = $"Host={pgHost};Port={pgPort};Database={pgDb};Username={pgUser};Password={pgPass};Pooling=true;CommandTimeout=300;";
+            }
             services.AddDbContext<universitydbContext>(options =>
-                options.UseNpgsql(Configuration.GetConnectionString("PostgresConnection")));
+                options.UseNpgsql(connStr));
 
             // 🔹 СЕССИИ
             services.AddSession(options =>
