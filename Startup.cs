@@ -59,8 +59,20 @@ namespace WebApplication
             // 🔹 РЕГИСТРАЦИЯ СЕРВИСОВ
             services.AddTransient<ScheduleGenerator>();
 
-            var connStr = Configuration.GetConnectionString("PostgresConnection")
-                ?? Environment.GetEnvironmentVariable("DATABASE_URL");
+            var connStr = Configuration.GetConnectionString("PostgresConnection");
+            if (string.IsNullOrEmpty(connStr))
+            {
+                // Railway provides DATABASE_URL in URI format (postgresql://user:pass@host:port/db)
+                var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
+                if (!string.IsNullOrEmpty(databaseUrl))
+                {
+                    var uri = new Uri(databaseUrl);
+                    var userInfo = uri.UserInfo.Split(':');
+                    var user = userInfo[0];
+                    var pass = userInfo.Length > 1 ? userInfo[1] : "";
+                    connStr = $"Host={uri.Host};Port={uri.Port};Database={uri.AbsolutePath.TrimStart('/')};Username={user};Password={pass};Pooling=true;CommandTimeout=300;";
+                }
+            }
             if (string.IsNullOrEmpty(connStr))
             {
                 // Fallback: build from Railway's individual PG env vars
